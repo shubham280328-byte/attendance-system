@@ -1,0 +1,995 @@
+openapi: 3.1.0
+info:
+  # Do not change the title, if the title changes, the import paths will be broken
+  title: Api
+  version: 0.1.0
+  description: Smart Attendance Management System API
+servers:
+  - url: /api
+    description: Base API path
+tags:
+  - name: health
+    description: Health operations
+  - name: auth
+    description: Authentication operations
+  - name: students
+    description: Student management
+  - name: attendance
+    description: Attendance management
+  - name: dashboard
+    description: Dashboard statistics
+  - name: reports
+    description: Reports and exports
+
+paths:
+  /healthz:
+    get:
+      operationId: healthCheck
+      tags: [health]
+      summary: Health check
+      description: Returns server health status
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+
+  # ---- AUTH ----
+  /auth/login:
+    post:
+      operationId: login
+      tags: [auth]
+      summary: Admin login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginCredentials"
+      responses:
+        "200":
+          description: Login successful
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthUser"
+        "401":
+          description: Invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
+  /auth/logout:
+    post:
+      operationId: logout
+      tags: [auth]
+      summary: Admin logout
+      responses:
+        "200":
+          description: Logged out
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+
+  /auth/me:
+    get:
+      operationId: getMe
+      tags: [auth]
+      summary: Get current session user
+      responses:
+        "200":
+          description: Current user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthUser"
+        "401":
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
+  # ---- STUDENTS ----
+  /students:
+    get:
+      operationId: listStudents
+      tags: [students]
+      summary: List all students
+      parameters:
+        - name: search
+          in: query
+          schema:
+            type: string
+        - name: department
+          in: query
+          schema:
+            type: string
+        - name: semester
+          in: query
+          schema:
+            type: string
+        - name: section
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: List of students
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Student"
+    post:
+      operationId: createStudent
+      tags: [students]
+      summary: Create a new student
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StudentInput"
+      responses:
+        "201":
+          description: Created student
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Student"
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
+  /students/{id}:
+    get:
+      operationId: getStudent
+      tags: [students]
+      summary: Get a student by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Student details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StudentDetail"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+    put:
+      operationId: updateStudent
+      tags: [students]
+      summary: Update a student
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StudentUpdate"
+      responses:
+        "200":
+          description: Updated student
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Student"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+    delete:
+      operationId: deleteStudent
+      tags: [students]
+      summary: Delete a student
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
+  # ---- ATTENDANCE ----
+  /attendance:
+    get:
+      operationId: listAttendance
+      tags: [attendance]
+      summary: List attendance records with filters
+      parameters:
+        - name: department
+          in: query
+          schema:
+            type: string
+        - name: semester
+          in: query
+          schema:
+            type: string
+        - name: section
+          in: query
+          schema:
+            type: string
+        - name: date
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: studentId
+          in: query
+          schema:
+            type: integer
+        - name: startDate
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: endDate
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [present, absent, late, leave]
+      responses:
+        "200":
+          description: List of attendance records
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AttendanceRecord"
+
+  /attendance/mark:
+    post:
+      operationId: markAttendance
+      tags: [attendance]
+      summary: Mark or update attendance for a class session
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AttendanceBatch"
+      responses:
+        "200":
+          description: Attendance saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
+  /attendance/{id}:
+    put:
+      operationId: updateAttendance
+      tags: [attendance]
+      summary: Update a single attendance record
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AttendanceUpdate"
+      responses:
+        "200":
+          description: Updated record
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AttendanceRecord"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
+  /attendance/class-session:
+    get:
+      operationId: getClassSession
+      tags: [attendance]
+      summary: Get students and their attendance status for a class/date
+      parameters:
+        - name: department
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: semester
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: section
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: date
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: Class session with students and attendance
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ClassSessionEntry"
+
+  # ---- DASHBOARD ----
+  /dashboard/stats:
+    get:
+      operationId: getDashboardStats
+      tags: [dashboard]
+      summary: Get dashboard summary statistics
+      responses:
+        "200":
+          description: Dashboard stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardStats"
+
+  /dashboard/recent-activity:
+    get:
+      operationId: getRecentActivity
+      tags: [dashboard]
+      summary: Get recent attendance activity feed
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 10
+      responses:
+        "200":
+          description: Recent activity
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ActivityItem"
+
+  /dashboard/department-breakdown:
+    get:
+      operationId: getDepartmentBreakdown
+      tags: [dashboard]
+      summary: Attendance breakdown by department
+      responses:
+        "200":
+          description: Breakdown data
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/DepartmentBreakdown"
+
+  # ---- REPORTS ----
+  /reports:
+    get:
+      operationId: getReport
+      tags: [reports]
+      summary: Get attendance report data
+      parameters:
+        - name: type
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [daily, weekly, monthly, semester, yearly]
+        - name: department
+          in: query
+          schema:
+            type: string
+        - name: semester
+          in: query
+          schema:
+            type: string
+        - name: section
+          in: query
+          schema:
+            type: string
+        - name: startDate
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: endDate
+          in: query
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: Report data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReportData"
+
+  /reports/export:
+    get:
+      operationId: exportReport
+      tags: [reports]
+      summary: Export report as CSV
+      parameters:
+        - name: type
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [daily, weekly, monthly, semester, yearly]
+        - name: department
+          in: query
+          schema:
+            type: string
+        - name: semester
+          in: query
+          schema:
+            type: string
+        - name: section
+          in: query
+          schema:
+            type: string
+        - name: startDate
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: endDate
+          in: query
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: CSV file
+          content:
+            text/csv:
+              schema:
+                type: string
+
+  # ---- FILTERS / METADATA ----
+  /meta/departments:
+    get:
+      operationId: getDepartments
+      tags: [students]
+      summary: Get distinct departments
+      responses:
+        "200":
+          description: List of departments
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: string
+
+  /meta/semesters:
+    get:
+      operationId: getSemesters
+      tags: [students]
+      summary: Get distinct semesters
+      responses:
+        "200":
+          description: List of semesters
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: string
+
+  /meta/sections:
+    get:
+      operationId: getSections
+      tags: [students]
+      summary: Get distinct sections
+      responses:
+        "200":
+          description: List of sections
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: string
+
+components:
+  schemas:
+    HealthStatus:
+      type: object
+      properties:
+        status:
+          type: string
+      required:
+        - status
+
+    ApiError:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+
+    MessageResponse:
+      type: object
+      required: [message]
+      properties:
+        message:
+          type: string
+
+    # ---- AUTH ----
+    LoginCredentials:
+      type: object
+      required: [username, password]
+      properties:
+        username:
+          type: string
+        password:
+          type: string
+
+    AuthUser:
+      type: object
+      required: [id, username]
+      properties:
+        id:
+          type: integer
+        username:
+          type: string
+
+    # ---- STUDENT ----
+    Student:
+      type: object
+      required: [id, studentId, rollNumber, registrationNumber, fullName, fatherName, department, semester, section, gender, dateOfBirth, email, phone, address, admissionYear, createdAt]
+      properties:
+        id:
+          type: integer
+        studentId:
+          type: string
+        rollNumber:
+          type: string
+        registrationNumber:
+          type: string
+        fullName:
+          type: string
+        fatherName:
+          type: string
+        department:
+          type: string
+        semester:
+          type: string
+        section:
+          type: string
+        gender:
+          type: string
+          enum: [male, female, other]
+        dateOfBirth:
+          type: string
+          format: date
+        email:
+          type: string
+        phone:
+          type: string
+        address:
+          type: string
+        admissionYear:
+          type: integer
+        profilePhoto:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+          format: date-time
+
+    StudentDetail:
+      type: object
+      required: [id, studentId, rollNumber, registrationNumber, fullName, fatherName, department, semester, section, gender, dateOfBirth, email, phone, address, admissionYear, createdAt, attendancePercentage, totalPresent, totalAbsent, totalLate, totalLeave, totalDays]
+      properties:
+        id:
+          type: integer
+        studentId:
+          type: string
+        rollNumber:
+          type: string
+        registrationNumber:
+          type: string
+        fullName:
+          type: string
+        fatherName:
+          type: string
+        department:
+          type: string
+        semester:
+          type: string
+        section:
+          type: string
+        gender:
+          type: string
+          enum: [male, female, other]
+        dateOfBirth:
+          type: string
+          format: date
+        email:
+          type: string
+        phone:
+          type: string
+        address:
+          type: string
+        admissionYear:
+          type: integer
+        profilePhoto:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+          format: date-time
+        attendancePercentage:
+          type: number
+        totalPresent:
+          type: integer
+        totalAbsent:
+          type: integer
+        totalLate:
+          type: integer
+        totalLeave:
+          type: integer
+        totalDays:
+          type: integer
+
+    StudentInput:
+      type: object
+      required: [studentId, rollNumber, registrationNumber, fullName, fatherName, department, semester, section, gender, dateOfBirth, email, phone, address, admissionYear]
+      properties:
+        studentId:
+          type: string
+        rollNumber:
+          type: string
+        registrationNumber:
+          type: string
+        fullName:
+          type: string
+        fatherName:
+          type: string
+        department:
+          type: string
+        semester:
+          type: string
+        section:
+          type: string
+        gender:
+          type: string
+          enum: [male, female, other]
+        dateOfBirth:
+          type: string
+          format: date
+        email:
+          type: string
+        phone:
+          type: string
+        address:
+          type: string
+        admissionYear:
+          type: integer
+        profilePhoto:
+          type: string
+
+    StudentUpdate:
+      type: object
+      properties:
+        studentId:
+          type: string
+        rollNumber:
+          type: string
+        registrationNumber:
+          type: string
+        fullName:
+          type: string
+        fatherName:
+          type: string
+        department:
+          type: string
+        semester:
+          type: string
+        section:
+          type: string
+        gender:
+          type: string
+          enum: [male, female, other]
+        dateOfBirth:
+          type: string
+          format: date
+        email:
+          type: string
+        phone:
+          type: string
+        address:
+          type: string
+        admissionYear:
+          type: integer
+        profilePhoto:
+          type: string
+
+    # ---- ATTENDANCE ----
+    AttendanceRecord:
+      type: object
+      required: [id, studentId, studentName, rollNumber, department, semester, section, date, status, createdAt]
+      properties:
+        id:
+          type: integer
+        studentId:
+          type: integer
+        studentName:
+          type: string
+        rollNumber:
+          type: string
+        department:
+          type: string
+        semester:
+          type: string
+        section:
+          type: string
+        date:
+          type: string
+          format: date
+        status:
+          type: string
+          enum: [present, absent, late, leave]
+        remarks:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+          format: date-time
+
+    AttendanceBatch:
+      type: object
+      required: [department, semester, section, date, entries]
+      properties:
+        department:
+          type: string
+        semester:
+          type: string
+        section:
+          type: string
+        date:
+          type: string
+          format: date
+        entries:
+          type: array
+          items:
+            $ref: "#/components/schemas/AttendanceEntry"
+
+    AttendanceEntry:
+      type: object
+      required: [studentId, status]
+      properties:
+        studentId:
+          type: integer
+        status:
+          type: string
+          enum: [present, absent, late, leave]
+        remarks:
+          type: string
+
+    AttendanceUpdate:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [present, absent, late, leave]
+        remarks:
+          type: string
+
+    ClassSessionEntry:
+      type: object
+      required: [studentId, fullName, rollNumber, status]
+      properties:
+        studentId:
+          type: integer
+        fullName:
+          type: string
+        rollNumber:
+          type: string
+        attendanceId:
+          type: ["integer", "null"]
+        status:
+          type: string
+          enum: [present, absent, late, leave, unmarked]
+        remarks:
+          type: ["string", "null"]
+
+    # ---- DASHBOARD ----
+    DashboardStats:
+      type: object
+      required: [totalStudents, presentToday, absentToday, lateToday, leaveToday, attendancePercentageToday, totalDepartments, attendanceTrend]
+      properties:
+        totalStudents:
+          type: integer
+        presentToday:
+          type: integer
+        absentToday:
+          type: integer
+        lateToday:
+          type: integer
+        leaveToday:
+          type: integer
+        attendancePercentageToday:
+          type: number
+        totalDepartments:
+          type: integer
+        attendanceTrend:
+          type: array
+          items:
+            $ref: "#/components/schemas/TrendPoint"
+
+    TrendPoint:
+      type: object
+      required: [date, percentage]
+      properties:
+        date:
+          type: string
+          format: date
+        percentage:
+          type: number
+
+    ActivityItem:
+      type: object
+      required: [id, type, description, timestamp, studentName, rollNumber, status, department]
+      properties:
+        id:
+          type: integer
+        type:
+          type: string
+        description:
+          type: string
+        timestamp:
+          type: string
+          format: date-time
+        studentName:
+          type: string
+        rollNumber:
+          type: string
+        status:
+          type: string
+          enum: [present, absent, late, leave]
+        department:
+          type: string
+
+    DepartmentBreakdown:
+      type: object
+      required: [department, totalStudents, presentToday, percentage]
+      properties:
+        department:
+          type: string
+        totalStudents:
+          type: integer
+        presentToday:
+          type: integer
+        percentage:
+          type: number
+
+    # ---- REPORTS ----
+    ReportData:
+      type: object
+      required: [type, startDate, endDate, summary, rows]
+      properties:
+        type:
+          type: string
+        startDate:
+          type: string
+          format: date
+        endDate:
+          type: string
+          format: date
+        summary:
+          $ref: "#/components/schemas/ReportSummary"
+        rows:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReportRow"
+
+    ReportSummary:
+      type: object
+      required: [totalStudents, totalDays, avgPercentage, totalPresent, totalAbsent, totalLate, totalLeave]
+      properties:
+        totalStudents:
+          type: integer
+        totalDays:
+          type: integer
+        avgPercentage:
+          type: number
+        totalPresent:
+          type: integer
+        totalAbsent:
+          type: integer
+        totalLate:
+          type: integer
+        totalLeave:
+          type: integer
+
+    ReportRow:
+      type: object
+      required: [studentId, fullName, rollNumber, department, semester, section, present, absent, late, leave, totalDays, percentage]
+      properties:
+        studentId:
+          type: integer
+        fullName:
+          type: string
+        rollNumber:
+          type: string
+        department:
+          type: string
+        semester:
+          type: string
+        section:
+          type: string
+        present:
+          type: integer
+        absent:
+          type: integer
+        late:
+          type: integer
+        leave:
+          type: integer
+        totalDays:
+          type: integer
+        percentage:
+          type: number
